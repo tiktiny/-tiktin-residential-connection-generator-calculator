@@ -317,7 +317,7 @@ input.tt-clearable{padding-left:36px!important}
         <div>
           <h1>קביעת גודל חיבור וגודל גנרטורים</h1>
           <div class="sub">פרויקט מגורים / מעורב שימושים עד גובה 128 מ'</div>
-          <div class="ver">גרסה <b>V12</b> · עלתה לרשת 14/11/2026</div>
+          <div class="ver">גרסה <b>V13</b> · עלתה לרשת 14/11/2026</div>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -2532,6 +2532,9 @@ function exportPdf(onFile){
   if(typeof onFile!=="function")onFile=null;
   if(typeof html2canvas==="undefined"||!window.jspdf){toast("ספריית ה‑PDF לא נטענה — לנסות שוב בעוד רגע");return;}
   var btn=document.getElementById("btn-pdf");
+  /* צפיין PDF: הלשונית נפתחת מיד בלחיצה (כדי שהדפדפן לא יחסום אותה) ומקבלת את הקובץ כשהוא מוכן */
+  var vw=onFile?null:window.open("","_blank");
+  if(vw){try{vw.document.write('<title>מכין PDF…</title><p dir="rtl" style="font-family:Arial;padding:24px;font-size:18px">מכין את קובץ ה‑PDF…</p>');}catch(e){}}
   btn.disabled=true;btn.textContent="מכין PDF…";
   var wrap=buildReport();
   var host=document.createElement("div");
@@ -2545,8 +2548,9 @@ function exportPdf(onFile){
     if(ok){
       var nm=fileBase()+" - גנרטורים וחיבורים.pdf", bl=pdf.output("blob");
       if(onFile)onFile(bl,nm,"application/pdf");
+      else if(vw&&!vw.closed){vw.location.href=URL.createObjectURL(bl);toast("קובץ ה‑PDF נפתח בצפיין בלשונית חדשה");}
       else saveFile(nm,bl,"קובץ ה‑PDF נשמר");
-    } else toast("שגיאה ביצירת ה‑PDF");
+    } else {if(vw){try{vw.close();}catch(e){}}toast("שגיאה ביצירת ה‑PDF");}
   }
   function step(i){
     if(i>=secs.length){done(true);return;}
