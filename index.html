@@ -136,6 +136,7 @@ td.gcell.c-ne select,td.gcell.c-open select{background:var(--surface);color:var(
 .sub-h:first-child{margin-top:0}
 .sub-h::after{content:"";flex:1;height:1px;background:var(--line-2)}
 .mini{font-size:12.5px;color:var(--ink-2)}
+.sprlnk{font-size:12px;font-weight:500;color:#c8202f;white-space:nowrap;margin-inline-start:6px}
 .gsel{width:152px;font-size:12.5px;padding:4px 6px;font-weight:600}
 
 .w-num{width:82px}.w-unit{width:82px}.w-qty{width:62px}
@@ -316,7 +317,7 @@ input.tt-clearable{padding-left:36px!important}
         <div>
           <h1>קביעת גודל חיבור וגודל גנרטורים</h1>
           <div class="sub">פרויקט מגורים / מעורב שימושים עד גובה 128 מ'</div>
-          <div class="ver">גרסה <b>V11</b> · עלתה לרשת 13/10/2026</div>
+          <div class="ver">גרסה <b>V12</b> · עלתה לרשת 14/11/2026</div>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -435,7 +436,7 @@ input.tt-clearable{padding-left:36px!important}
         <div><label class="f" for="p-connpf">מקדם לחיבור (חלוקה)</label><input type="number" id="p-connpf" step="0.01"></div>
         <div><label class="f" for="p-amp">אמפר לכל kVA</label><input type="number" id="p-amp" step="0.01"></div>
         <div><label class="f" for="p-park">אמפר לחניה</label><input type="number" id="p-park" step="0.1"></div>
-        <div><label class="f" for="p-sprink">מכפיל ספרינקלרים</label><input type="number" id="p-sprink" step="0.5"></div>
+        <div><label class="f" for="p-sprink">מכפיל ספרינקלרים (מעל 450 כ״ס)</label><input type="number" id="p-sprink" step="0.5"></div>
         <div><label class="f" for="p-maxhi">בניינים מעל 29 לגנרטור</label><input type="number" id="p-maxhi" step="1" min="1"></div>
         <div><label class="f" for="p-basegen">המרתף מחובר לגנרטור</label><select id="p-basegen"></select></div>
         <div><label class="f" for="p-smoke">מפוחי עשן מרתף — kW למ״ר</label><input type="number" id="p-smoke" step="0.001"></div>
@@ -444,7 +445,7 @@ input.tt-clearable{padding-left:36px!important}
       <div class="note">
         <b>ציבורי בניין:</b> סכום כל העומסים ÷ 0.92 = kVA · זרם = kVA × 1.44.<br>
         <b>ציבורי מרתף:</b> כנ״ל, בתוספת 0.9A לכל מקום חניה.<br>
-        <b>חישוב בזמן אש:</b> משאבות ספרינקלרים — משאבה אחת ×3 (התנעת כוכב‑משולש, אפשרות עבודה ברוטור תפוס) והשאר ×1; כל מפוחי שחרור העשן והדיחוס; משאבות כיבוי האש; והמעלית הגדולה בכל בניין בלבד, פעם אחת — שאר הרכיבים אריתמטי.<br>
+        <b>חישוב בזמן אש:</b> משאבות ספרינקלרים — משאבה אחת לפי מחשבון משאבות הספרינקלרים (גנרטור מינימלי להתנעת כוכב‑משולש) והשאר ×1; כל מפוחי שחרור העשן והדיחוס; משאבות כיבוי האש; והמעלית הגדולה בכל בניין בלבד, פעם אחת — שאר הרכיבים אריתמטי.<br>
         <b>חישוב רגיל:</b> חיבור אריתמטי של כל עומסי החירום והחיוניים, ללא מקדם שימוש וללא מקדם התנעה.<br>
         <b>בקרת מפוחי עשן במרתף:</b> אם ההספק שהתקבל מיועץ המפוחים גדול מ‑0.012 kW למ״ר שטח מרתף — מוצגת התרעה לבדיקה מול היועץ.
       </div>
@@ -600,6 +601,29 @@ function up(list,v){for(var i=0;i<list.length;i++)if(list[i]>=v-1e-9)return list
 function kw(p,u){return u==="HP"?num(p)*num(S.params.hp):num(p);}
 function sprF(){return num(S.params.sprink)||3;}
 function ffv(ff){return ff==="S"?sprF():num(ff)||1;}
+/* ---------- משאבת ספרינקלרים — לפי מחשבון משאבות הספרינקלרים (tiktiny.github.io/sprinkler-pump) ----------
+   גנרטור מינימלי למשאבה אחת בהתנעת כוכב‑משולש: הגדול מבין מפל 15% בהתנעה בכוכב, מפל 30% בהתנעת חירום ישירה,
+   ו‑125% מהספק העבודה. [כ״ס, זרם עבודה ב‑400V, זרם רוטור נעול ב‑460V לפי NFPA 20] */
+var SPR_URL="https://tiktiny.github.io/sprinkler-pump/";
+var SPR_ROWS=[[5,9.2,46],[7.5,13.3,64],[10,16.9,81],[15,25.4,116],[20,32.7,145],[25,41.1,183],[30,48.4,217],[40,62.9,290],
+  [50,78.7,362],[60,93.2,435],[75,116,543],[100,150,725],[125,188,908],[150,218,1085],[200,290,1450],[250,365,1825],
+  [300,437,2200],[350,501,2550],[400,577,2900],[450,623,3250]];
+function sprGen(unitKW){
+  var hpReq=num(unitKW)/0.746; if(!(hpReq>0))return null;
+  for(var i=0;i<SPR_ROWS.length;i++){var r=SPR_ROWS[i];
+    if(r[0]*1.02>=hpReq-1e-9){
+      var k3=Math.sqrt(3)*0.4, sDol=k3*r[2]*1.15;
+      var kva=Math.max(0.2*(0.85/0.15)*sDol/3, 0.2*(0.70/0.30)*sDol, 1.25*k3*r[1]);
+      return {hp:r[0],kva:kva};}}
+  return null; /* מעל 450 כ״ס — מחוץ לטבלת המחשבון */
+}
+function sprLink(){return ' <a class="sprlnk" href="'+SPR_URL+'" target="_blank" rel="noopener" title="פתיחת מחשבון משאבות הספרינקלרים — מפסק מגנטי, כבל חסין אש, לוח המשאבה וגנרטור מינימלי">מחשבון משאבות ↗</a>';}
+function sprMark(v){
+  var u=kw(v.p,v.u), g=(num(v.qty)>0&&u>0)?sprGen(u):null;
+  if(g)return "✓ אחת לפי המחשבון — נדרש למשאבה לבדה "+fmt(g.kva,0)+" kVA (לפני עיגול לגנרטור)"+(num(v.qty)>1?" · השאר ×1":"");
+  if(num(v.qty)>0&&u>0)return "✓ אחת ×"+fmt(sprF(),0)+" (מעל 450 כ״ס)";
+  return "✓ אחת לפי המחשבון";
+}
 function pill(g){var c=g===EM?"g-em":(g===ES?"g-es":"g-ne");return '<span class="pill '+c+'">'+g+'</span>';}
 function h(html){var d=document.createElement("div");d.innerHTML=html;return d.firstElementChild;}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
@@ -634,11 +658,11 @@ function bldItems(b,bname){
       group:(e.g||(bhigh(b)?EM:ES)),fire:false,ff:1,elev:true});}
   for(i=0;i<ROOF.length;i++){var t=ROOF[i],v=b.roof[i]||{qty:0,p:0,u:"kW"};
     out.push({src:bname,name:t.name,loc:"גג",qty:num(v.qty),unit:kw(v.p,v.u),
-      group:(v.g||(bhigh(b)?t.high:t.low)),fire:t.fire,ff:ffv(t.ff),elev:false});}
+      group:(v.g||(bhigh(b)?t.high:t.low)),fire:t.fire,ff:ffv(t.ff),spr:(t.ff==="S"),elev:false});}
   out=out.concat(exItems(b.exRoof,bname,"גג"));
   for(i=0;i<BASE.length;i++){var t2=BASE[i],v2=b.base[i]||{qty:0,p:0,u:"kW"};
     out.push({src:bname,name:t2.name,loc:"מרתף",qty:num(v2.qty),unit:kw(v2.p,v2.u),
-      group:(v2.g||(bhigh(b)?t2.high:t2.low)),fire:t2.fire,ff:ffv(t2.ff),elev:false});}
+      group:(v2.g||(bhigh(b)?t2.high:t2.low)),fire:t2.fire,ff:ffv(t2.ff),spr:(t2.ff==="S"),elev:false});}
   out=out.concat(exItems(b.exBase,bname,"מרתף"));
   return markFire(out);
 }
@@ -648,7 +672,7 @@ function commonItems(){
     var dg=t.purp?purpGroup(purpOf(v,t.key==="cproom"?"proom":"gen")):t.group;
     out.push({src:"מרתף משותף",name:t.name+(t.purp?(" — "+purpText(purpOf(v,t.key==="cproom"?"proom":"gen"))):""),
       loc:"מרתף",qty:num(v.qty),unit:kw(v.p,v.u),
-      group:(v.g||dg),fire:t.fire,ff:ffv(t.ff),elev:false});}
+      group:(v.g||dg),fire:t.fire,ff:ffv(t.ff),spr:(t.ff==="S"),elev:false});}
   out=out.concat(exItems(S.basement.extra,"מרתף משותף","מרתף"));
   return markFire(out);
 }
@@ -667,7 +691,12 @@ function markFire(items){
     }
     if(!it.fire||num(it.qty)<=0||num(it.unit)<=0)return;
     var q=num(it.qty), f=num(it.ff)||1;
-    if(f>1){
+    var sg=it.spr?sprGen(it.unit):null;
+    if(sg){
+      /* המשאבה הראשונה נכנסת לפי הגנרטור המינימלי שלה מהמחשבון (kVA × cos φ של הגנרטור), והשאר ×1 */
+      it.fKW=sg.kva*(num(S.params.genpf)||0.8)+it.unit*(q-1);
+      it.fTxt="✓ אחת לפי מחשבון המשאבות — נדרש למשאבה לבדה "+fmt(sg.kva,0)+" kVA"+(q>1?" · השאר ×1":"");
+    }else if(f>1){
       it.fKW=it.unit*f+it.unit*(q-1);
       it.fTxt=(q<=1)?("✓ ×"+fmt(f,0))
                     :("✓ אחת ×"+fmt(f,0)+" · השאר ×1");
@@ -775,12 +804,13 @@ function wireG(sel,defFn,after){
 }
 function itemRow(tmpl,v,def){
   var tr=document.createElement("tr");
-  tr.innerHTML='<td class="name">'+esc(tmpl.name)+'</td>'+
+  var isSpr=(tmpl.ff==="S");
+  tr.innerHTML='<td class="name">'+esc(tmpl.name)+(isSpr?sprLink():"")+'</td>'+
     '<td><input class="w-qty" type="number" min="0" step="1" data-role="q" value="'+num(v.qty)+'"></td>'+
     '<td><input class="w-num" type="number" min="0" step="0.1" data-role="p" value="'+(num(v.p)||"")+'"></td>'+
     '<td>'+unitSel(v.u)+'</td>'+
     '<td class="mini" data-role="kw">'+kwCell(v)+'</td>'+
-    '<td class="gcell '+gcls(v.g||def)+'">'+groupSel(v,def)+'</td><td class="mini">'+fireMark(tmpl)+'</td>';
+    '<td class="gcell '+gcls(v.g||def)+'">'+groupSel(v,def)+'</td><td class="mini" data-role="fm">'+(isSpr?sprMark(v):fireMark(tmpl))+'</td>';
   wireG(tr.querySelector('select[data-role=g]'),function(){return def;},function(){v.g=tr.querySelector('select[data-role=g]').value||undefined;refresh();});
   if(num(v.qty)===0)tr.classList.add("absent");
   tr.querySelectorAll("[data-role=q],[data-role=p],[data-role=u]").forEach(function(el){
@@ -789,6 +819,7 @@ function itemRow(tmpl,v,def){
       v.p=num(tr.querySelector("[data-role=p]").value);
       v.u=tr.querySelector("[data-role=u]").value;
       tr.querySelector("[data-role=kw]").textContent=kwCell(v);
+      if(isSpr)tr.querySelector("[data-role=fm]").textContent=sprMark(v);
       tr.classList.toggle("absent",num(v.qty)===0);
       refresh();});});
   return tr;
@@ -1170,7 +1201,7 @@ function renderOut(){
     var e='';
     if(G.elevNote.length)e='<div class="calcrow"><span class="lbl">מעלית גדולה בחישוב בזמן אש</span><span class="val">'+esc(G.elevNote.join(" · "))+'</span></div>';
     card.insertAdjacentHTML("beforeend",e+
-      '<div class="calcrow"><span class="lbl">חישוב בזמן אש (ספרינקלרים — אחת ×'+fmt(sprF(),0)+' והשאר ×1, מפוחי שחרור ודיחוס, כיבוי אש, המעלית הגדולה בכל בניין)</span>'+
+      '<div class="calcrow"><span class="lbl">חישוב בזמן אש (ספרינקלרים — אחת לפי מחשבון המשאבות והשאר ×1, מפוחי שחרור ודיחוס, כיבוי אש, המעלית הגדולה בכל בניין)</span>'+
       '<span class="val '+(G.win==="fire"?"win":"")+'">'+fmt(G.fireKW,1)+' kW · '+fmt(G.fireKVA,1)+' kVA</span></div>'+
       '<div class="calcrow"><span class="lbl">חישוב רגיל (חיבור אריתמטי, ללא מקדמים)</span>'+
       '<span class="val '+(G.win==="norm"?"win":"")+'">'+fmt(G.normKW,1)+' kW · '+fmt(G.normKVA,1)+' kVA</span></div>'+
@@ -1557,8 +1588,8 @@ function whyGen(G){
   var html=
     '<p>הגנרטור מחושב פעמיים, והגודל נקבע לפי <b>הגבוה מבין שני החישובים</b>.</p>'+
     '<h4>א. חישוב בזמן אש</h4>'+
-    '<p>נכנסים רק הצרכנים שפועלים בזמן אש: משאבות ספרינקלרים — <b>משאבה אחת ×'+fmt(sp,0)+
-      '</b> (התנעת כוכב‑משולש, אפשרות עבודה ברוטור תפוס) <b>והשאר ×1</b>; כל מפוחי שחרור העשן והדיחוס; '+
+    '<p>נכנסים רק הצרכנים שפועלים בזמן אש: משאבות ספרינקלרים — <b>משאבה אחת לפי מחשבון משאבות הספרינקלרים</b> (הגנרטור המינימלי שלה בהתנעת כוכב‑משולש, מוכפל ב‑cos φ של הגנרטור; מעל 450 כ״ס — ×'+fmt(sp,0)+
+      ') <b>והשאר ×1</b>; כל מפוחי שחרור העשן והדיחוס; '+
       'משאבות כיבוי האש; <b>והמעלית הגדולה בכל בניין בלבד, פעם אחת</b>.</p>'+
     '<p class="mutenote">המעלית שנכנסה: '+esc(elevTxt)+'</p>'+fr+
     '<div class="f'+(G.win==="fire"?" win":"")+'">'+nz(G.fireKW)+' kW ÷ cos φ '+fmt(gpf,2)+
@@ -2404,7 +2435,7 @@ function exportXls(onFile){
     r=headRow(s4,r,["מקור","צרכן","מיקום","סטים / לוחות","kW לסט/לוח",'סה"כ kW',"קבוצת הזנה","בחישוב בזמן אש","תרומה בזמן אש"]);
     r=itemRows(s4,r,G.items,true);
     if(G.elevNote.length)r=noteRow(s4,r,"המעלית הגדולה שנכנסה לחישוב בזמן אש — "+G.elevNote.join(" · "),9);
-    r=put(s4,r,["חישוב בזמן אש","ספרינקלרים — משאבה אחת ×"+fmt(sprF(),0)+" והשאר ×1, מפוחי שחרור עשן ודיחוס, משאבות כיבוי אש, והמעלית הגדולה בכל בניין",
+    r=put(s4,r,["חישוב בזמן אש","ספרינקלרים — משאבה אחת לפי מחשבון משאבות הספרינקלרים והשאר ×1, מפוחי שחרור עשן ודיחוס, משאבות כיבוי אש, והמעלית הגדולה בכל בניין",
       "","",G.fireKW,"kW",G.fireKVA,"kVA",G.win==="fire"?"◄ קובע":""],
       {bold:G.win==="fire",num:[4,6],startCols:[1,8],fill:G.win==="fire"?BRAND.tot:null});
     r=put(s4,r,["חישוב רגיל","חיבור אריתמטי של כל עומסי החירום והחיוניים, ללא מקדם שימוש וללא מקדם התנעה",
@@ -2483,7 +2514,7 @@ function buildReport(){
       (gl0?' · '+esc(gl0):'')+'</span></div>'+
       loadTable(G.items,{showSrc:true,fireCol:true,totalLabel:"סה״כ עומסים מוזנים"})+
       '<table class="pt2"><tbody>'+
-      '<tr><td class="s">חישוב בזמן אש — ספרינקלרים: אחת ×'+fmt(sprF(),0)+' והשאר ×1 · מפוחי שחרור עשן ודיחוס · משאבות כיבוי אש · המעלית הגדולה בכל בניין</td><td class="'+(G.win==="fire"?"b":"")+'">'+fmt(G.fireKW,1)+' kW · '+fmt(G.fireKVA,1)+' kVA</td></tr>'+
+      '<tr><td class="s">חישוב בזמן אש — ספרינקלרים: אחת לפי מחשבון המשאבות והשאר ×1 · מפוחי שחרור עשן ודיחוס · משאבות כיבוי אש · המעלית הגדולה בכל בניין</td><td class="'+(G.win==="fire"?"b":"")+'">'+fmt(G.fireKW,1)+' kW · '+fmt(G.fireKVA,1)+' kVA</td></tr>'+
       '<tr><td class="s">חישוב רגיל — חיבור אריתמטי של כל עומסי החירום והחיוניים</td><td class="'+(G.win==="norm"?"b":"")+'">'+fmt(G.normKW,1)+' kW · '+fmt(G.normKVA,1)+' kVA</td></tr>'+
       '<tr><td class="s">· מתוכו — סה״כ אריתמטי של עומסי חירום</td><td>'+fmt(G.emKW,1)+' kW · '+fmt(G.emKVA,1)+' kVA</td></tr>'+
       '<tr><td class="s">· מתוכו — סה״כ אריתמטי של עומסים חיוניים</td><td>'+fmt(G.essKW,1)+' kW · '+fmt(G.essKVA,1)+' kVA</td></tr>'+
