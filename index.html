@@ -317,7 +317,7 @@ input.tt-clearable{padding-left:36px!important}
         <div>
           <h1>קביעת גודל חיבור וגודל גנרטורים</h1>
           <div class="sub">פרויקט מגורים / מעורב שימושים עד גובה 128 מ'</div>
-          <div class="ver">גרסה <b>V14</b> · עלתה לרשת 14/11/2026</div>
+          <div class="ver">גרסה <b>V15</b> · עודכן 15/12/2026</div>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -326,6 +326,7 @@ input.tt-clearable{padding-left:36px!important}
         <button class="btn primary" id="btn-xls" type="button">ייצוא לאקסל</button>
         <button class="btn primary" id="btn-pdf" type="button">ייצוא ל‑PDF</button>
         <button class="btn primary" id="btn-mail" type="button">שליחה במייל</button>
+        <button class="btn primary" id="btn-guide" type="button" title="פתיחת אפליקציה 2.2 – הנחיות חשמל לאדריכל, כשכל הנתונים מהטופס הזה כבר ממולאים בה">מעבר להנחיות חשמל (2.2) ←</button>
         <button class="btn ghost" id="btn-dxf" type="button" disabled
           title="הכלי בפיתוח — יופעל בגרסה הבאה">ייצור סכמה ורטיקלית <span class="wip">בפיתוח</span></button>
       </div>
@@ -1464,6 +1465,82 @@ function doDelete(){
     var a=lsSaves().filter(function(x){return x.id!==id;});lsWrite(a);
     SAVES=SAVES.filter(function(x){return x.id!==id;});fillSaves();toast("נמחק");});
 }
+/* ---------- מעבר לאפליקציה 2.2 – הנחיות חשמל, עם כל הנתונים שמולאו כאן ---------- */
+var GUIDE_URL="../residential-guidelines/", GUIDE_LS="tiktin-arch-guidelines-v1";
+/* גדלי החיבור שקיימים ב-2.2 (אין שם 3X50 – עולים ל-3X63) */
+function guideConn(pick){return pick?("3X"+(pick===50?63:pick)):"";}
+function guideState(){
+  var R=compute(),notes=[],host={},G={};
+  R.gens.forEach(function(g){G[g.g]=g;});
+  /* הבניין שבו נמצא הגנרטור: לפי המיקום שנבחר; אם לא נבחר – הבניין הגבוה הראשון שמחובר אליו */
+  R.gens.forEach(function(g){
+    if(!(g.req>0))return;
+    var o=genSite(g.g),fed=[];
+    S.buildings.forEach(function(b,i){if(R.alloc.map[i]===g.g)fed.push(i);});
+    if(!fed.length)return;
+    var hi=fed.filter(function(i){return bhigh(S.buildings[i]);});
+    var pick=(hi.length?hi:fed)[0];
+    if(o.bld!==""&&o.bld!=null&&o.bld!=="other"&&fed.indexOf(Number(o.bld))>=0)pick=Number(o.bld);
+    else notes.push("גנרטור "+g.g+": לא נבחר ב-2.1 בניין לגנרטור – שויך ל"+bname(S.buildings[pick],pick)+", יש לאשר את המיקום.");
+    if(!o.where)notes.push("גנרטור "+g.g+": לא נבחר ב-2.1 מיקום – סומן חדר במרתף, יש לאשר.");
+    host[g.g]=pick;
+  });
+  var blds=S.buildings.map(function(b,i){
+    var nm=bname(b,i),o={name:nm.replace(/^(בניין|בנין)\s+/,"").trim()||nm},c=connFor(sumAll(bldItems(b,nm)),0);
+    if(num(b.fl)>0)o.floors=String(num(b.fl));
+    if(b.band)o.cat=b.band; else notes.push(nm+": לא נבחר גובה הבניין ב-2.1 – יש לבחור קטגוריית גובה.");
+    if(c.pick)o.pubSize=guideConn(c.pick);
+    else if(c.hv)notes.push(nm+": העומס הציבורי מעל 910A – ב-2.1 התקבל חיבור מתח גבוה, לא מולא גודל חיבור.");
+    else notes.push(nm+": אין עומסים ב-2.1 – גודל החיבור הציבורי נשאר אוטומטי.");
+    if(c.pick===50)notes.push(nm+": חיבור 3X50 לא קיים ב-2.2 – מולא 3X63.");
+    var g=R.alloc.map[i],gg=G[g];
+    if(gg&&gg.req>0){
+      o.genReq=true;
+      if(host[g]===i){
+        var w=genSite(g).where;
+        o.kva=String(gg.pick||Math.ceil(gg.req));
+        o.genLoc=w==="roof"?"roof":(w==="ground"?"ground":"basement");
+        o.genFrom="";
+      }else o.genFrom=blds_name(host[g]);
+    }
+    return o;
+  });
+  function blds_name(i){var n=bname(S.buildings[i],i);return n.replace(/^(בניין|בנין)\s+/,"").trim()||n;}
+  var fl=Math.max(0,Math.min(8,Math.round(num(S.basement.floors)))),pk=parkingBasement(),area=num(S.basement.area);
+  var ci=commonItems(),cb=connFor(sumAll(ci),parkingTotal());
+  var P={has:!!(area||fl||pk||sumAll(ci)>0||floorsTBD())};
+  if(P.has){
+    P.floors=String(Math.max(1,fl));
+    P.area=area?String(area):""; P.total=pk?String(pk):"";
+    P.perFloor=[];
+    var sum=floorsTBD()?0:parkFloorSum(),per=sum>0&&sum===pk;
+    for(var k=0;k<Math.max(1,fl);k++)P.perFloor.push({area:(fl===1&&area)?String(area):"",spaces:per&&num(S.basement.parking[k])?String(num(S.basement.parking[k])):((fl===1&&pk)?String(pk):"")});
+    if(floorsTBD()||!fl)notes.push("מספר קומות המרתף לא נקבע ב-2.1 – יש להשלים.");
+    if(fl>1&&area)notes.push("שטח המרתף הועבר כסה״כ ("+fmt(area,0)+" מ״ר) – ב-2.1 אין חלוקה לקומות.");
+    if(cb.pick){P.baseSize=guideConn(cb.pick);}
+    else if(cb.hv)P.baseLoc="hv";
+    if(!cb.hv)notes.push("יש לבחור את מיקום החיבור הציבורי של המרתף"+(cb.pick?" (הגודל "+guideConn(cb.pick)+" כבר מולא).":"."));
+  }
+  P.dev=parkingDev()>0; P.devCount=P.dev?String(parkingDev()):"";
+  return {project:{name:S.project.name||""},buildings:blds,parking:P,notes:notes};
+}
+function goGuide(){
+  if(!S.buildings.length){toast("להוסיף לפחות בניין אחד לפני המעבר");return;}
+  if(S.buildings.length>12){toast("באפליקציה 2.2 אפשר עד 12 בניינים");return;}
+  var st=guideState(),old=null,nm=(S.project.name||"").trim();
+  try{old=JSON.parse(localStorage.getItem(GUIDE_LS)||"null");}catch(e){}
+  var oldNm=old&&old.project?String(old.project.name||"").trim():"";
+  var has=old&&(oldNm||(old.buildings||[]).some(function(b){return b.units||b.floors||b.kva;}));
+  var same=!!(has&&nm&&oldNm===nm);
+  function go(){
+    try{localStorage.setItem("tiktin_handoff",JSON.stringify({to:"guidelines",ts:Date.now(),merge:same,fromTitle:"גדלי חיבורים וגנרטורים",fromNo:"2.1",
+      returnUrl:location.href.split("?")[0].split("#")[0],state:st}));}
+    catch(e){toast("הדפדפן חסם את העברת הנתונים");return;}
+    location.href=GUIDE_URL+"?handoff=1";
+  }
+  if(has&&!same)ask("מעבר להנחיות חשמל (2.2)","באפליקציה 2.2 פתוח עכשיו טופס אחר: <b>"+esc(oldNm||"ללא שם")+"</b>.<br>המעבר יחליף אותו בנתונים מהטופס הזה. אם הוא לא נשמר שם – כדאי לשמור קודם.","להחליף ולעבור",go);
+  else go();
+}
 function emptyState(){return blankState(S.params);}
 function normalize(){
   if(!S.params)S.params=clone(SEED.params);
@@ -2113,6 +2190,7 @@ function bind(){
   document.getElementById("btn-xls").addEventListener("click",function(){exportXls();});
   document.getElementById("btn-pdf").addEventListener("click",function(){exportPdf();});
   document.getElementById("btn-mail").addEventListener("click",mailDialog);
+  document.getElementById("btn-guide").addEventListener("click",goGuide);
   document.getElementById("btn-params-lock").addEventListener("click",function(){
     if(PARAMS_OPEN){PARAMS_OPEN=false;applyParamsLock();toast("מקדמי החישוב נעולים");return;}
     ask("שינוי מקדמי חישוב",
