@@ -321,7 +321,7 @@ input.tt-clearable{padding-left:36px!important}
         <div>
           <h1>קביעת גודל חיבור וגודל גנרטורים</h1>
           <div class="sub">פרויקט מגורים / מעורב שימושים עד גובה 128 מ'</div>
-          <div class="ver">גרסה <b>V16</b> · עודכן 16/12/2026</div>
+          <div class="ver">גרסה <b>V17</b> · עודכן 16/12/2026</div>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -330,6 +330,7 @@ input.tt-clearable{padding-left:36px!important}
         <button class="btn primary" id="btn-xls" type="button">ייצוא לאקסל</button>
         <button class="btn primary" id="btn-pdf" type="button">ייצוא ל‑PDF</button>
         <button class="btn primary" id="btn-mail" type="button">שליחה במייל</button>
+        <button class="btn primary" id="btn-orders" type="button" title="פתיחת אפליקציה 1.4 – פתיחת הזמנות חברת חשמל, עם הבניינים וגדלי החיבורים מהטופס הזה">מעבר לפתיחת הזמנות (1.4) ←</button>
         <button class="btn primary" id="btn-guide" type="button" title="פתיחת אפליקציה 2.2 – הנחיות חשמל לאדריכל, כשכל הנתונים מהטופס הזה כבר ממולאים בה">מעבר להנחיות חשמל (2.2) ←</button>
         <button class="btn ghost" id="btn-dxf" type="button" disabled
           title="הכלי בפיתוח — יופעל בגרסה הבאה">ייצור סכמה ורטיקלית <span class="wip">בפיתוח</span></button>
@@ -1545,6 +1546,55 @@ function goGuide(){
   if(has&&!same)ask("מעבר להנחיות חשמל (2.2)","באפליקציה 2.2 פתוח עכשיו טופס אחר: <b>"+esc(oldNm||"ללא שם")+"</b>.<br>המעבר יחליף אותו בנתונים מהטופס הזה. אם הוא לא נשמר שם – כדאי לשמור קודם.","להחליף ולעבור",go);
   else go();
 }
+/* ---------- אפליקציה 1.4 – פתיחת הזמנות: מעבר הלוך וחזור ---------- */
+function goOrders(){
+  if(!S.buildings.length){toast("להוסיף לפחות בניין אחד לפני המעבר");return;}
+  var g=guideState(),P=g.parking,old=null,nm=(S.project.name||"").trim();
+  var st={project:nm,notes:g.notes.filter(function(x){return /חיבור 3X50|מתח גבוה|אין עומסים/.test(x);}).map(function(x){return x.replace("לא קיים ב-2.2","לא קיים ב-1.4");}),
+    buildings:g.buildings.map(function(b){return {name:b.name,floors:b.floors||"",cat:b.cat||"",pub:(b.pubSize||"").toLowerCase()};}),
+    park:P.has?{has:true,base:(P.baseSize||"").toLowerCase(),hv:P.baseLoc==="hv",at:"",ev:""}:null};
+  try{old=JSON.parse(localStorage.getItem("tiktin_iec_orders")||"null");}catch(e){}
+  var on=old&&old.project?String(old.project.name||"").trim():"",has=old&&(on||(old.list||[]).some(function(b){return b.floors||b.pub;})),same=!!(has&&nm&&on===nm);
+  function go(){
+    try{localStorage.setItem("tiktin_handoff",JSON.stringify({to:"iec-orders",ts:Date.now(),merge:same,fromTitle:"גדלי חיבורים וגנרטורים",fromNo:"2.1",
+      returnUrl:location.href.split("?")[0].split("#")[0],state:st}));}
+    catch(e){toast("הדפדפן חסם את העברת הנתונים");return;}
+    location.href="../iec-orders/?handoff=1";
+  }
+  if(has&&!same)ask("מעבר לפתיחת הזמנות (1.4)","באפליקציה 1.4 פתוח עכשיו טופס אחר: <b>"+esc(on||"ללא שם")+"</b>.<br>המעבר יחליף אותו. אם הוא לא נשמר שם – כדאי לשמור קודם.","להחליף ולעבור",go);
+  else go();
+}
+/* קליטה מ-1.4: שמות הבניינים, הקומות והגובה. מעליות ועומסים שכבר הוזנו כאן נשארים */
+function takeOrders(){
+  var h=null;
+  try{
+    if(!/[?&]handoff=1/.test(location.search))return;
+    history.replaceState(null,"",location.pathname+location.hash);
+    h=JSON.parse(localStorage.getItem("tiktin_handoff")||"null");
+    if(!h||h.to!=="generator"||Date.now()-h.ts>1800000||!h.state)return;
+    localStorage.removeItem("tiktin_handoff");
+  }catch(e){return;}
+  var n0=function(x){return String(x||"").trim().replace(/^(בניין|בנין)\s+/,"").trim();},notes=[],seen=[];
+  if(!h.merge){S=blankState(S.params);normalize();}
+  S.project.name=h.state.project||S.project.name;
+  h.state.buildings.forEach(function(b){
+    var o=null;S.buildings.forEach(function(x){if(!o&&seen.indexOf(x)<0&&n0(x.name)===n0(b.name))o=x;});
+    if(!o){o=newBuilding();o.name=((/^\d+$|^[A-Za-zא-ת]\d*$/.test(b.name)?"בניין ":"")+b.name).slice(0,20);S.buildings.push(o);}
+    seen.push(o);
+    if(num(b.floors)>0)o.fl=num(b.floors);
+    if(b.cat&&b.cat!==o.band){var was=bhigh(o);o.band=b.cat;if(bhigh(o)&&!was)o.elev.forEach(function(x){x.g=undefined;});
+      var need=b.cat==="high"?3:(b.cat==="mid"?2:1);while(o.elev.length<need)o.elev.push({p:0,u:"kW"});}
+    if(!o.band)notes.push(o.name+": יש לבחור את גובה הבניין.");
+  });
+  S.buildings.forEach(function(x){if(seen.indexOf(x)<0)notes.push(x.name+": קיים כאן ולא ב-1.4 – נשאר. אם הוסר, יש למחוק אותו.");});
+  save();
+  var d=document.createElement("div");d.id="ho-note";d.style.cssText="margin:10px 16px;padding:10px 14px;background:#fff;border:1px solid #b8232f;border-radius:8px;font-size:14px;line-height:1.6";
+  d.innerHTML="<b>הנתונים מולאו מאפליקציה 1.4 – פתיחת הזמנות"+(h.merge?" (מה שכבר הושלם כאן נשמר)":"")+".</b> נשאר להשלים: מעליות, משאבות ומפוחים, ונתוני המרתף."+
+    (notes.length?'<ul style="margin:6px 0 0;padding-inline-start:20px">'+notes.map(function(x){return "<li>"+esc(x)+"</li>";}).join("")+"</ul>":"")+
+    '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn" style="text-decoration:none">↩ חזרה לפתיחת הזמנות</a><button type="button" class="btn">סגירה</button></div>';
+  d.querySelector("a").href=h.returnUrl;d.querySelector("button").onclick=function(){d.remove();};
+  return d;
+}
 function emptyState(){return blankState(S.params);}
 function normalize(){
   if(!S.params)S.params=clone(SEED.params);
@@ -2195,6 +2245,7 @@ function bind(){
   document.getElementById("btn-pdf").addEventListener("click",function(){exportPdf();});
   document.getElementById("btn-mail").addEventListener("click",mailDialog);
   document.getElementById("btn-guide").addEventListener("click",goGuide);
+  document.getElementById("btn-orders").addEventListener("click",goOrders);
   document.getElementById("btn-params-lock").addEventListener("click",function(){
     if(PARAMS_OPEN){PARAMS_OPEN=false;applyParamsLock();toast("מקדמי החישוב נעולים");return;}
     ask("שינוי מקדמי חישוב",
@@ -2662,7 +2713,7 @@ function exportPdf(onFile){
   step(0);
 }
 
-S=load();normalize();render();bind();
+S=load();normalize();var HO_D=takeOrders();render();bind();if(HO_D)document.querySelector("header.top").after(HO_D);
 SAVES=lsSaves();fillSaves();
 if(typeof claude!=="undefined"&&claude.use){
   claude.use("db").then(function(d){if(d){DBH=d;refreshSaves();}},function(){});
